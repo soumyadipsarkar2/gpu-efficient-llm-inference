@@ -107,8 +107,9 @@ def exp_scaling() -> None:
     out_dir = RES / "scaling"
     base = trace("balanced_closed_256", n=256, mix="balanced", arrival="closed", seed=11)
     levels = [4, 16, 32, 64]
-    for k in [1, 2, 3]:
-        todo = [c for c in levels if not (out_dir / f"replicas{k}_c{c}.json").exists()]
+    for k in [1, 2]:  # 3 replicas on one 16 GB machine exhausts memory (see report)
+        todo = [c for c in levels if not (out_dir / f"replicas{k}_c{c}.json").exists()
+                and not (k == 2 and c == 64)]  # 2 replicas x 64 clients swaps the 16 GB machine (see report)
         if not todo:
             continue
         specs = [WorkerSpec(port=8301 + i, policy="continuous", max_batch=32) for i in range(k)]
@@ -145,25 +146,30 @@ ROUTING_WORKLOADS = {
 POLICY_LIST = ["random", "round_robin", "least_outstanding", "gpu_aware"]
 
 
-def exp_routing(clusters=("hetero", "homo"), workloads=tuple(ROUTING_WORKLOADS), reps: int = 1) -> None:
+def exp_routing(clusters=("hetero",), workloads=tuple(ROUTING_WORKLOADS), reps: int = 1) -> None:
+    """Live routing comparison on the heterogeneous pool.
+
+    Every (workload, policy) run starts a *fresh* cluster: with three workers sharing one
+    16 GB machine, memory pressure (swap) builds up over a session, so reusing one cluster
+    let later policies run on a slower machine. The homogeneous pool is covered by the
+    simulator (S3)."""
     out_dir = RES / "routing"
     for cname in clusters:
-        specs = [WorkerSpec(port=8401 + i, **w) for i, w in enumerate(CLUSTERS[cname])]
-        todo = [(w, p, r) for w in workloads for p in POLICY_LIST for r in range(reps)
-                if not (out_dir / f"{cname}_{w}_{p}_rep{r}.json").exists()]
-        if not todo:
-            continue
-        print(f"[routing] cluster={cname}", flush=True)
-        cl = Cluster(specs, router_policy=None, router_port=8400)
-        with cl:
-            for w, p, r in todo:
-                tr = trace(f"routing_{w}", **ROUTING_WORKLOADS[w])
-                cl.start_router(policy=p)
-                _run(cl.router_url, tr, out_dir / f"{cname}_{w}_{p}_rep{r}.json",
-                     {"exp": "routing", "cluster": cname, "workload": w, "policy": p, "rep": r,
-                      "workers": CLUSTERS[cname]}, "open", stats_urls=[u + "/stats" for u in cl.worker_urls])
-                cl.stop_router()
-                _drain(cl.worker_urls)
+        for w in workloads:
+            for p in POLICY_LIST:
+                for r in range(reps):
+                    out = out_dir / f"{cname}_{w}_{p}_rep{r}.json"
+                    if out.exists():
+                        continue
+                    print(f"[routing] cluster={cname} workload={w} policy={p}", flush=True)
+                    specs = [WorkerSpec(port=8401 + i, **ws) for i, ws in enumerate(CLUSTERS[cname])]
+                    tr = trace(f"routing_{w}", **ROUTING_WORKLOADS[w])
+                    with Cluster(specs, router_policy=p, router_port=8400) as cl:
+                        _run(cl.router_url, tr, out,
+                             {"exp": "routing", "cluster": cname, "workload": w, "policy": p, "rep": r,
+                              "workers": CLUSTERS[cname]}, "open",
+                             stats_urls=[u + "/stats" for u in cl.worker_urls])
+                    time.sleep(5)  # let the OS reclaim the workers' memory
 
 
 def _drain(urls, timeout=120):

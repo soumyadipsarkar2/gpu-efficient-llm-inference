@@ -89,8 +89,8 @@ class EngineConfig:
     # caching allocator keeps every freed block. Left alone, reserved memory grew to >17 GB
     # (more than the machine's RAM) while <1 GB was live, and the worker slowed to one step
     # per ~10 s under swapping. Return cached blocks to the driver when the gap grows too large.
-    cache_slack_bytes: int = 1 << 30
-    cache_check_every: int = 16
+    cache_slack_bytes: int = 512 << 20
+    cache_check_every: int = 1
 
 
 class _Running:

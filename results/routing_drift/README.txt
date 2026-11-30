@@ -1,0 +1,1 @@
+Live routing runs with all policies sharing one long-lived cluster. Swap grew 4->14 GB across runs, so later policies ran on a more memory-starved machine (order confound). Superseded by results/routing/, where every run starts a fresh cluster.

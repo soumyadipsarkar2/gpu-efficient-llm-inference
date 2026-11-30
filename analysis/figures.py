@@ -255,8 +255,8 @@ def fig_batching():
             j = _load(p)
             opn[j["meta"]["config"]][j["meta"]["rate"]] = j["summary"]
         names = [("continuous_b32", "continuous", C[0]), ("static_b32_w0", "static, 0 ms", C[3]),
-                 ("static_b32_w25", "static, 25 ms", C[1]), ("static_b32_w100", "static, 100 ms", C[4]),
-                 ("static_b32_w400", "static, 400 ms", C[7])]
+                 ("static_b32_w25", "static, 25 ms", C[2]), ("static_b32_w100", "static, 100 ms", C[4]),
+                 ("static_b32_w400", "static, 400 ms", C[6])]
         fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.7))
         orows = []
         for name, lab, col in names:
@@ -294,8 +294,9 @@ def fig_scaling():
     rows = []
     for i, k in enumerate(sorted(data)):
         cs = sorted(data[k])
-        axes[0].plot(cs, [data[k][c]["throughput_tok_s"] for c in cs], "-o", color=C[i], label=f"{k} worker(s)")
-        axes[1].plot(cs, [data[k][c]["e2e_p95"] for c in cs], "-o", color=C[i], label=f"{k} worker(s)")
+        lab = "1 worker" if k == 1 else f"{k} workers (same GPU)"
+        axes[0].plot(cs, [data[k][c]["throughput_tok_s"] for c in cs], "-o", color=C[i], label=lab)
+        axes[1].plot(cs, [data[k][c]["e2e_p95"] for c in cs], "-o", color=C[i], label=lab)
         for c in cs:
             rows.append({"replicas": k, "concurrency": c, **{m: data[k][c].get(m) for m in
                          ["throughput_tok_s", "e2e_p50", "e2e_p95", "ttft_p95", "mem_peak_bytes"]}})

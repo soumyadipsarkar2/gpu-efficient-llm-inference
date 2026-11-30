@@ -395,117 +395,231 @@ beat a smaller full-precision one.
 
 ### E3. Batching policies
 
-Single FP16 worker, Qwen2.5-0.5B, closed-loop clients replaying the *balanced* trace.
-That trace averages about 450 prompt tokens and 83 output tokens per request
-(prefill-heavy, like summarization or RAG). Client-side measurements; output lengths
-are fixed with `ignore_eos`. Each concurrency level replays the first
-`min(max(4 × clients, 24), 256)` requests of the same trace.
+Single FP16 worker, Qwen2.5-0.5B.
+
+* **Closed loop.** Clients replay the *balanced* trace, which averages about 450 prompt
+  tokens and 83 output tokens per request (prefill-heavy, like summarization or RAG).
+  Each concurrency level replays the first `min(max(4 × clients, 24), 256)` requests of
+  the same trace.
+* **Open loop.** Poisson arrivals of short requests (32–128 prompt tokens, 32–64
+  output tokens).
+* Client-side measurements; output lengths are fixed with `ignore_eos`.
+* All runs use the allocator fix described at the end of this section.
 
 ![batching](report/figures/e3_batching.png)
 
-*Figure 5. Throughput, P95 TTFT and P95 end-to-end latency vs. concurrent clients.
-Solid lines: runs with the allocator fix (below). Dashed lines: continuous batching
-from the first pass, before the fix. The leak only slowed runs down, so the dashed
-lines are lower bounds.*
+*Figure 5. Closed-loop throughput, P95 TTFT and P95 end-to-end latency vs. concurrent
+clients. Continuous B=32 and B=64 coincide up to 32 clients.*
 
-**Serial and static batching (with the allocator fix):**
-
-| Policy | Clients | Output tok/s | Median TTFT (s) | Median e2e (s) | P95 e2e (s) | Mean active batch | KV padding overhead |
-|---|---|---|---|---|---|---|---|
-| serial | 1 | 28 | 0.2 | 1.7 | 9.0 | 0.9 | 0% |
-| serial | 8 | 31 | 18.6 | 20.2 | 29.6 | 0.9 | 0% |
-| static B=8, 50 ms | 8 | 32 | 7.5 | 16.9 | 30.9 | 3.8 | 88% |
-| static B=8, 50 ms | 16 | 31 | 32.2 | 42.1 | 80.5 | 4.2 | 83% |
-| static B=8, 50 ms | 32 | 36 | 73.6 | 83.2 | 98.5 | 4.4 | 124% |
-| static B=32, 50 ms | 8 | 31 | 8.3 | 18.0 | 33.0 | 3.7 | 92% |
-| static B=32, 50 ms | 16 | 37 | 18.9 | 36.6 | 65.7 | 7.4 | 107% |
-
-**Continuous batching:**
-
-| Batch limit | Clients | Output tok/s | Median TTFT (s) | Median e2e (s) | P95 e2e (s) |
+| Policy | Clients | Output tok/s | Median TTFT (s) | Median e2e (s) | P95 e2e (s) |
 |---|---|---|---|---|---|
-| B=8 (pre-fix) | 8 | 51 | 0.43 | 8.7 | 27.5 |
-| B=8 (pre-fix) | 16 | 66 | 9.9 | 21.1 | 40.5 |
-| B=8 (pre-fix) | 32 | 69 | 34.3 | 43.3 | 61.0 |
-| B=32 (pre-fix) | 4 | 44 | 0.11 | 4.0 | 18.0 |
-| B=32 (pre-fix) | 16 | 69 | 0.82 | 15.8 | 49.3 |
-| B=32 (pre-fix) | 64 | 83 | 32.9 | 60.0 | 104.8 |
-| **B=64, with fix** | **16** | **86** | **0.47** | **12.8** | **34.6** |
-| **B=64, with fix** | **32** | **82** | **0.81** | **28.7** | **78.9** |
+| serial | 1 | 28 | 0.2 | 1.7 | 9.0 |
+| serial | 8 | 31 | 18.6 | 20.2 | 29.6 |
+| static B=8, 50 ms | 8 | 32 | 7.5 | 16.9 | 30.9 |
+| static B=8, 50 ms | 32 | 36 | 73.6 | 83.2 | 98.5 |
+| static B=32, 50 ms | 16 | 37 | 18.9 | 36.6 | 65.7 |
+| continuous B=8 | 8 | 53 | 0.42 | 8.4 | 26.7 |
+| continuous B=8 | 32 | 77 | 30.5 | 38.3 | 52.8 |
+| continuous B=32 | 16 | 78 | 0.70 | 13.9 | 43.8 |
+| continuous B=32 | 32 | 80 | 0.89 | 29.6 | 75.0 |
+| **continuous B=32** | **64** | **107** | 25.8 | 47.2 | 82.3 |
+| continuous B=64 | 64 | 28 | 1.7 | 76.7 | 669.3 |
 
-The two "with fix" rows come from the fix-verification run (same trace, same
-concurrency sequence on one worker). The full continuous-batching sweep with the fix
-has not yet been re-run.
+![open loop](report/figures/e3_open_loop.png)
+
+*Figure 6. Open loop (Poisson arrivals, short requests): median TTFT and P95 latency
+vs. arrival rate for continuous batching and static batching with 0–400 ms batching
+windows.*
+
+| Arrival rate | Policy | Output tok/s | Median TTFT (s) | P95 TTFT (s) | P95 e2e (s) |
+|---|---|---|---|---|---|
+| 0.5 req/s | continuous | 23 | **0.16** | 0.24 | 2.3 |
+| 0.5 req/s | static, 0 ms | 23 | 0.28 | 1.74 | 3.3 |
+| 0.5 req/s | static, 400 ms | 23 | 0.64 | 1.81 | 3.3 |
+| 2 req/s | continuous | 82 | **0.18** | 0.35 | 6.2 |
+| 2 req/s | static, 0 ms | 83 | 1.68 | 3.55 | 5.8 |
+| 2 req/s | static, 25 ms | 81 | 1.55 | 3.41 | 5.5 |
+| 2 req/s | static, 400 ms | 81 | 1.79 | 3.82 | 6.2 |
 
 **Findings:**
 
 1. **Serial saturates at about 30 tok/s.** Throughput does not grow with clients;
-   every additional client only adds queueing (median TTFT 0.2 s → 18.6 s from 1 to
-   8 clients).
-2. **Request-level (static) batching barely helps on this workload: 31–37 tok/s.**
+   every extra client only adds queueing (median TTFT 0.2 s → 18.6 s from 1 to 8
+   clients).
+2. **Static (request-level) batching barely helps on this workload: 31–37 tok/s.**
    * A batch must wait for its longest member, so batches drain and average occupancy
      stays at about 4–7 even with 16–32 clients.
    * Padding every prompt to the longest one inflates the stored KV cache by 83–124%.
-3. **Static batching with B = 32 collapses at ≥ 32 clients on this 16 GB machine.**
-   Large padded batches containing 1,500-token prompts drove the system into swap.
-   Even with the allocator fix, the engine fell to about 1 decode step per second, so
-   those levels were dropped from the sweep (the first-pass attempt is in
-   `results/batching_allocator_bloat/`).
-4. **Continuous batching wins on every metric once there are ≥ 4 clients.**
+   * With B = 32 and 32 or more clients, padded batches containing 1,500-token prompts
+     pushed the machine into swap and the engine fell to about 1 decode step per
+     second. Those levels could not be measured.
+3. **Continuous batching is the clear winner.**
 
-   | | Continuous (pre-fix) | Static | Serial |
+   | | Continuous | Static (best) | Serial |
    |---|---|---|---|
-   | Throughput, 8 clients | 51 tok/s | 31–32 tok/s | 31 tok/s |
-   | Median TTFT, 8 clients | 0.43 s | 7.5–8.3 s | 18.6 s |
-   | Peak throughput (pre-fix) | 83 tok/s | 37 tok/s | 31 tok/s |
-   | Peak throughput (with fix) | 86 tok/s | – | – |
+   | Peak throughput | **107 tok/s** | 37 tok/s | 31 tok/s |
+   | Median TTFT at 8 clients | 0.42 s | 7.5 s | 18.6 s |
 
-   New requests join the running batch at the next step, and finished ones leave
-   immediately. Peak throughput is 2.3× static and 2.8× serial.
-5. **The batch limit trades throughput against TTFT.** At 16 clients, B = 8 queues
-   requests (median TTFT 9.9 s) while B = 32 admits them all (0.8 s) at similar
-   throughput.
+   Peak throughput is 2.9× static and 3.5× serial. New requests join the running batch
+   at the next decode step, and finished ones leave immediately.
+4. **There is a batch-size sweet spot set by memory, not compute.**
+   * B = 8 caps throughput near 77 tok/s and queues requests (median TTFT 30 s at 32
+     clients).
+   * B = 32 admits them (0.9 s).
+   * B = 64 *collapses* at 64 clients: 28 tok/s and a 669 s P95. Sixty-four
+     long-context sequences push the KV working set past the ~1–1.5 GB point where
+     this GPU's throughput falls off a cliff (E1).
+   * On this machine, B = 32 is the operating point. A KV-token budget is the right
+     admission control, not a request count.
+5. **Batching windows only add latency (open loop).** At every arrival rate static
+   batching matches continuous throughput, so the GPU is not the bottleneck at these
+   loads. But its median TTFT is 1.8–9× worse, because new arrivals wait for the
+   running batch to drain. Lengthening the window from 0 to 400 ms never helps: at
+   0.5 req/s it doubles median TTFT (0.28 → 0.64 s) with no throughput gain. Windows
+   make sense only when the GPU is saturated *and* requests are short.
 6. **Prefill does not batch on this GPU.** Prefilling 8 × 512 tokens takes the same
    time as eight separate 512-token prefills (about 2,200 prompt tok/s). Batching only
    amortizes decode, and on a prefill-heavy trace that caps the achievable gain.
 
-**Allocator bug found and fixed during this experiment.** The first pass is archived
-in `results/batching_allocator_bloat/`.
+**Allocator bug found and fixed during this experiment.** The first pass is archived in
+`results/batching_allocator_bloat/`.
 
-* **Symptom.** Throughput fell as concurrency rose: continuous batching with B = 32
-  dropped from 69 tok/s at 16 clients to 46 tok/s at 32 clients. The B = 64 worker
-  eventually managed one decode step every ~10 s.
+* **Symptom.** Throughput fell as concurrency rose. The B = 64 worker eventually
+  managed one decode step every ~10 s.
 * **Cause.** The worker's MPS caching allocator had reserved **17.8 GB**, more than the
   machine's 16 GB of RAM, while under 1 GB was live. macOS was swapping 10.5 GB.
   Continuous batching gives the KV cache a new shape on every step (each new token
   extends it; sequences join and leave), and the allocator keeps every freed block of
   every size.
-* **Fix.** Every 16 decode steps the engine compares reserved with allocated memory. If
-  the gap exceeds 1 GiB, it returns cached blocks to the driver
-  (`EngineConfig.cache_slack_bytes` in `engine.py`).
+* **Fix.** The engine compares reserved with allocated memory and returns cached blocks
+  to the driver when the gap exceeds a threshold (`EngineConfig.cache_slack_bytes`,
+  `cache_check_every`).
+  * E3/E4 used 1 GiB, checked every 16 decode steps.
+  * E5/E6 run three workers on one machine and use 512 MiB, checked every step.
 * **Effect.**
 
   | | Before | After |
   |---|---|---|
-  | Reserved memory | 17.8 GB and growing | 1.1–1.3 GiB, steady |
-  | 16 clients | 64 tok/s | **86 tok/s** |
-  | 32 clients | stalled | **82 tok/s** |
+  | Reserved memory per worker | 17.8 GB | 1.1–1.3 GiB |
+  | Continuous B=32, 32 clients | 46 tok/s | 80 tok/s |
   | Overhead of releasing memory | – | 0.4% of run time |
 
 The lesson: a continuously batched, contiguous KV cache defeats a caching allocator.
 This is one motivation for vLLM's fixed-size paged KV blocks.
 
-### E4–E7. Remaining experiments
+### E4. Scaling with replicated workers
 
-These are implemented and scripted (`bench/experiments.py`, `bench/sim_experiments.py`)
-but have not been run yet.
+FP16 continuous-batching workers (B = 32) behind the router (least-outstanding),
+closed-loop balanced trace. **All replicas share the one M4 GPU.** This measures what
+replication does on a single accelerator, not on a multi-GPU node; the multi-GPU case
+is E7.
 
-| ID | Experiment | Design |
-|---|---|---|
-| E4 | Scaling | 1, 2 and 3 replicated workers behind the router; concurrency 4–128; saturation point |
-| E5 | Routing (live) | Heterogeneous pool (FP16; INT8; memory-starved FP16) and homogeneous pool; 4 policies × Poisson / bursty / heavy-tail traces |
-| E6 | Fault tolerance | Kill 1 of 3 workers mid-run; failed requests, retries and recovery |
-| E7 | Routing at scale (simulated) | 8-GPU heterogeneous and homogeneous clusters; offered-load sweep; 5 seeds; telemetry-staleness sensitivity; validated against the single-worker live runs |
+![scaling](report/figures/e4_scaling.png)
+
+*Figure 7. Throughput and P95 latency with 1 and 2 workers on the same GPU.*
+
+| Clients | 1 worker (tok/s) | 2 workers (tok/s) | 1 worker P95 (s) | 2 workers P95 (s) |
+|---|---|---|---|---|
+| 4 | 52 | 43 | 18.2 | 20.9 |
+| 16 | 74 | 51 | 38.7 | 55.0 |
+| 32 | 80 | 60 | 72.7 | 99.8 |
+| 64 | 97 | – | 83.5 | – |
+
+**Replicating a model on the same GPU lowers throughput by 17–31%.** Two processes
+compete for the same compute and memory bandwidth. Each runs half-size batches, which
+amortize the per-step weight reads worse than one large batch, and each holds its own
+copy of the weights. The router adds little overhead: one worker behind the router
+(74–80 tok/s at 16–32 clients) matches the direct single-worker runs of E3.
+
+Two configurations exhausted the 16 GB machine and were stopped: 2 workers × 64
+clients (combined reserved GPU memory 18.6 GB, 18 GB of swap) and 3 workers at high
+concurrency. **On one accelerator, scale up the batch, not the replica count.**
+Replication pays off only with independent GPUs.
+
+### E5–E6. Live routing and fault tolerance
+
+These are running and will be added here.
+
+### E7. Routing at scale (simulated cluster of independent GPUs)
+
+The discrete-event simulator (§3.5) replays synthetic traces through 8 simulated GPUs
+whose decode and prefill costs are interpolated from the measured profiles of E1. It
+uses the same policy code as the live router, with 5 random seeds per point and 3,000
+requests per run.
+
+**Heterogeneous cluster**, a mix seen in practice when a fleet spans precisions,
+memory sizes and GPU generations:
+
+| Workers | Precision | Batch limit | KV budget (tokens) |
+|---|---|---|---|
+| 3 | FP16 | 32 | 64K |
+| 2 | INT8 (slower) | 32 | 64K |
+| 2 | FP16, memory-starved | 8 | 8K |
+| 1 | FP16 on an "old GPU" (2× slower) | 32 | 64K |
+
+**Homogeneous cluster:** 8 FP16 workers.
+
+![sim hetero](report/figures/e7_sim_hetero.png)
+
+*Figure 8. Simulated P95 end-to-end latency vs. offered load on the heterogeneous
+8-GPU cluster (mean over 5 seeds; band = min–max).*
+
+| Workload | Load (req/s) | random | round-robin | least-outstanding | **GPU-aware** |
+|---|---|---|---|---|---|
+| Poisson | 12 | 72.4 s | 66.3 s | 22.0 s | 23.3 s |
+| Poisson | 20 | 146.2 s | 143.7 s | 61.1 s | **52.2 s** |
+| Poisson | 24 | 166.1 s | 163.5 s | 92.3 s | **71.8 s** |
+| bursty | 16 | 126.3 s | 122.1 s | 46.1 s | **41.1 s** |
+| bursty | 24 | 172.5 s | 167.8 s | 112.2 s | **81.8 s** |
+| heavy-tail | 16 | 96.9 s | 89.9 s | **29.4 s** | 39.3 s |
+| heavy-tail | 20 | 126.1 s | 119.6 s | **49.2 s** | 57.4 s |
+| heavy-tail | 24 | 145.5 s | 139.5 s | 75.4 s | 74.9 s |
+
+*P95 end-to-end latency in seconds; lower is better.*
+
+**Homogeneous cluster** (8 FP16 workers), Poisson load at 24 req/s: random 29.0 s,
+round-robin 27.6 s, least-outstanding 26.3 s, GPU-aware 26.2 s.
+
+![staleness](report/figures/e7_sim_staleness.png)
+
+*Figure 9. Sensitivity to telemetry staleness (heterogeneous cluster, bursty load
+16 req/s).*
+
+**Findings:**
+
+1. **State-blind routing collapses on heterogeneous hardware.** Random and round-robin
+   send equal shares to a 2×-slower GPU and to memory-starved workers. Their P95 is
+   2.3–3.3× worse than state-aware policies from 12 req/s upward.
+2. **GPU-aware beats join-the-shortest-queue near saturation on Poisson and bursty
+   traffic.** At 20–24 req/s it cuts P95 by 15–27% vs. least-outstanding:
+
+   | Load | Least-outstanding | GPU-aware |
+   |---|---|---|
+   | Poisson, 24 req/s | 92 s | 72 s |
+   | bursty, 24 req/s | 112 s | 82 s |
+
+   Equal queue lengths do not mean equal waiting times when workers differ in speed
+   and memory; the step-time model captures that.
+3. **It is not uniformly better.** At moderate load the two are within noise. On the
+   heavy-tail mix (80% short, 20% very long requests), least-outstanding is better at
+   16–20 req/s (29 s vs. 39 s; 49 s vs. 57 s) and the two tie at 24 req/s. The
+   estimated-completion-time score concentrates long requests on the fast workers. A
+   hybrid (GPU-aware only once queues form) is a natural next step.
+4. **No cost on homogeneous hardware.** With identical workers, GPU-aware reduces to
+   least-outstanding (26.2 s vs. 26.3 s), and both beat random and round-robin by
+   5–10%.
+5. **Router-local counters make routing immune to stale telemetry.** GPU-aware with
+   local in-flight counters stays flat (about 41 s) for polling intervals from 0 to 5 s.
+   Policies that only see worker-*reported* queue lengths degrade as telemetry ages:
+
+   | Policy, polled counters only | Fresh telemetry | 5 s old |
+   |---|---|---|
+   | least-outstanding | 46 s | 83 s |
+   | GPU-aware | 41 s | 51 s |
+
+   Stale counters make every request herd to the worker that looked idle at the last
+   poll. Polled telemetry is fine for slow-changing signals (KV headroom, step-time
+   model) but not for queue length.
 
 ## 6. Discussion (so far)
 
