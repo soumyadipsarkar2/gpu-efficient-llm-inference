@@ -992,6 +992,309 @@
    "mem_peak_bytes": 2317014784
   }
  ],
+ "routing_live": [
+  {
+   "cluster": "hetero",
+   "workload": "heavy_tail",
+   "policy": "round_robin",
+   "e2e_p50": 50.89510033352417,
+   "e2e_p95": 124.98132653814389,
+   "ttft_p50": 2.4900653540098574,
+   "ttft_p95": 38.86848126635013,
+   "throughput_tok_s": 42.75412550325497,
+   "per_worker": {
+    "A-fp16": 40,
+    "B-int8": 40,
+    "C-fp16-small": 40
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "heavy_tail",
+   "policy": "random",
+   "e2e_p50": 47.88603708401206,
+   "e2e_p95": 114.12700593331246,
+   "ttft_p50": 2.7395606039790437,
+   "ttft_p95": 68.78056588751205,
+   "throughput_tok_s": 43.83032464441912,
+   "per_worker": {
+    "B-int8": 38,
+    "A-fp16": 39,
+    "C-fp16-small": 43
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "bursty",
+   "policy": "gpu_aware",
+   "e2e_p50": 60.873878541984595,
+   "e2e_p95": 126.09367291042287,
+   "ttft_p50": 3.708168103999924,
+   "ttft_p95": 27.750649831624468,
+   "throughput_tok_s": 45.77815020881307,
+   "per_worker": {
+    "B-int8": 40,
+    "A-fp16": 58,
+    "C-fp16-small": 22
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "heavy_tail",
+   "policy": "gpu_aware",
+   "e2e_p50": 39.60835545847658,
+   "e2e_p95": 117.24588364172376,
+   "ttft_p50": 1.8895180210238323,
+   "ttft_p95": 19.916669387853467,
+   "throughput_tok_s": 43.11749019241066,
+   "per_worker": {
+    "B-int8": 38,
+    "C-fp16-small": 28,
+    "A-fp16": 54
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "bursty",
+   "policy": "least_outstanding",
+   "e2e_p50": 60.05944039596943,
+   "e2e_p95": 111.45967638959699,
+   "ttft_p50": 2.904188750020694,
+   "ttft_p95": 52.35451536280743,
+   "throughput_tok_s": 42.897963560530364,
+   "per_worker": {
+    "B-int8": 41,
+    "C-fp16-small": 43,
+    "A-fp16": 36
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "poisson",
+   "policy": "random",
+   "e2e_p50": 52.609129125019535,
+   "e2e_p95": 114.13631479135947,
+   "ttft_p50": 3.2747363120142836,
+   "ttft_p95": 40.80058939193259,
+   "throughput_tok_s": 52.58107526314202,
+   "per_worker": {
+    "B-int8": 38,
+    "A-fp16": 39,
+    "C-fp16-small": 43
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "poisson",
+   "policy": "gpu_aware",
+   "e2e_p50": 72.09514935399056,
+   "e2e_p95": 138.6370275315654,
+   "ttft_p50": 2.8410043334879447,
+   "ttft_p95": 55.550150071442474,
+   "throughput_tok_s": 45.12038741958082,
+   "per_worker": {
+    "B-int8": 37,
+    "C-fp16-small": 24,
+    "A-fp16": 59
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "poisson",
+   "policy": "least_outstanding",
+   "e2e_p50": 55.70341722900048,
+   "e2e_p95": 132.72170352533573,
+   "ttft_p50": 1.8192676875041798,
+   "ttft_p95": 94.2570913729287,
+   "throughput_tok_s": 42.821312747167276,
+   "per_worker": {
+    "B-int8": 34,
+    "C-fp16-small": 45,
+    "A-fp16": 41
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "bursty",
+   "policy": "random",
+   "e2e_p50": 42.02608074998716,
+   "e2e_p95": 90.45549969378041,
+   "ttft_p50": 2.2292304370203055,
+   "ttft_p95": 31.486818935774497,
+   "throughput_tok_s": 48.58361103157126,
+   "per_worker": {
+    "B-int8": 38,
+    "A-fp16": 39,
+    "C-fp16-small": 43
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "poisson",
+   "policy": "round_robin",
+   "e2e_p50": 39.83532377053052,
+   "e2e_p95": 89.84037953992373,
+   "ttft_p50": 1.4748993334942497,
+   "ttft_p95": 31.443855968385467,
+   "throughput_tok_s": 53.094667144621035,
+   "per_worker": {
+    "A-fp16": 40,
+    "B-int8": 40,
+    "C-fp16-small": 40
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "bursty",
+   "policy": "round_robin",
+   "e2e_p50": 54.5761168130266,
+   "e2e_p95": 110.29596067112578,
+   "ttft_p50": 2.174499917018693,
+   "ttft_p95": 67.98092851249675,
+   "throughput_tok_s": 41.09998417145975,
+   "per_worker": {
+    "A-fp16": 40,
+    "B-int8": 40,
+    "C-fp16-small": 40
+   }
+  },
+  {
+   "cluster": "hetero",
+   "workload": "heavy_tail",
+   "policy": "least_outstanding",
+   "e2e_p50": 42.344474208017346,
+   "e2e_p95": 125.11167515239794,
+   "ttft_p50": 1.9353071874938905,
+   "ttft_p95": 37.7100082648918,
+   "throughput_tok_s": 43.31957902875647,
+   "per_worker": {
+    "B-int8": 37,
+    "C-fp16-small": 39,
+    "A-fp16": 44
+   }
+  }
+ ],
+ "fault": {
+  "sigterm": {
+   "n": 100,
+   "n_ok": 100,
+   "n_err": 0,
+   "router_retries": 0,
+   "e2e_p50": 15.888076458504656,
+   "e2e_p95": 25.555618416328798,
+   "per_worker_before": {
+    "W0": 17,
+    "W2": 6,
+    "W1": 9
+   },
+   "per_worker_after": {
+    "W1": 38,
+    "W0": 30
+   },
+   "errors": []
+  },
+  "sigkill": {
+   "n": 100,
+   "n_ok": 97,
+   "n_err": 3,
+   "router_retries": 0,
+   "e2e_p50": 9.684603332949337,
+   "e2e_p95": 15.288935116387437,
+   "per_worker_before": {
+    "W0": 23,
+    "W1": 5,
+    "W2": 1,
+    "null": 3
+   },
+   "per_worker_after": {
+    "W0": 39,
+    "W1": 29
+   },
+   "errors": [
+    "RemoteProtocolError: peer closed connection without sending complete message bod"
+   ]
+  }
+ },
+ "sim_validation": {
+  "r0.5": {
+   "e2e_p50": {
+    "sim": 1.5197624264109866,
+    "real": 1.6296580209746026
+   },
+   "e2e_p95": {
+    "sim": 2.0809524428778317,
+    "real": 2.3378504464635625
+   },
+   "ttft_p50": {
+    "sim": 0.053353940207034434,
+    "real": 0.15885037498082966
+   },
+   "ttft_p95": {
+    "sim": 0.07865532887482675,
+    "real": 0.24028745688556227
+   },
+   "tpot_p50": {
+    "sim": 0.031681072677888736,
+    "real": 0.031090589480591006
+   },
+   "throughput_tok_s": {
+    "sim": 22.657445611140414,
+    "real": 22.681334919336667
+   }
+  },
+  "r1": {
+   "e2e_p50": {
+    "sim": 1.5954091658740168,
+    "real": 2.0649602290068287
+   },
+   "e2e_p95": {
+    "sim": 2.4297199117191717,
+    "real": 3.0130981785187028
+   },
+   "ttft_p50": {
+    "sim": 0.06154883048453297,
+    "real": 0.1602204164955765
+   },
+   "ttft_p95": {
+    "sim": 0.10122217410584841,
+    "real": 0.2608616631448967
+   },
+   "tpot_p50": {
+    "sim": 0.034625236080398455,
+    "real": 0.040321495906192883
+   },
+   "throughput_tok_s": {
+    "sim": 44.70592144583021,
+    "real": 44.782920860105534
+   }
+  },
+  "r2": {
+   "e2e_p50": {
+    "sim": 2.3573062258899067,
+    "real": 4.3790256040229
+   },
+   "e2e_p95": {
+    "sim": 3.6743879813129,
+    "real": 6.1931081514892865
+   },
+   "ttft_p50": {
+    "sim": 0.06637397043199655,
+    "real": 0.18419075047131628
+   },
+   "ttft_p95": {
+    "sim": 0.12571148239413035,
+    "real": 0.3546908496733521
+   },
+   "tpot_p50": {
+    "sim": 0.04782162997382819,
+    "real": 0.0928566956017378
+   },
+   "throughput_tok_s": {
+    "sim": 86.02920843822783,
+    "real": 82.15604566400876
+   }
+  }
+ },
  "sim_hetero": [
   {
    "cluster": "hetero",

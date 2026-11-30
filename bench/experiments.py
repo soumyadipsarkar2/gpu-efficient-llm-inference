@@ -191,31 +191,37 @@ def _drain(urls, timeout=120):
 # E6 - fault tolerance: kill one worker mid-run
 # --------------------------------------------------------------------------- #
 def exp_fault() -> None:
-    out = RES / "fault" / "kill_worker.json"
-    if out.exists():
-        return
-    specs = [WorkerSpec(port=8501 + i, max_batch=32, name=f"W{i}") for i in range(3)]
-    tr = trace("fault_poisson", n=100, mix="short", arrival="poisson", rate=1.5, seed=41)
-    kill_at = 20.0
-    with Cluster(specs, router_policy="gpu_aware", router_port=8500) as cl:
+    """Kill one of three workers 20 s into a Poisson run: once gracefully (SIGTERM, the
+    server drains in-flight streams) and once as a crash (SIGKILL)."""
+    for mode in ["sigterm", "sigkill"]:
+        out = RES / "fault" / ("kill_worker.json" if mode == "sigterm" else "kill_worker_sigkill.json")
+        if out.exists():
+            continue
+        specs = [WorkerSpec(port=8501 + i, max_batch=32, name=f"W{i}") for i in range(3)]
+        tr = trace("fault_poisson", n=100, mix="short", arrival="poisson", rate=1.5, seed=41)
+        kill_at = 20.0
+        with Cluster(specs, router_policy="gpu_aware", router_port=8500) as cl:
 
-        async def go():
-            async def killer():
-                await asyncio.sleep(kill_at)
-                cl.kill_worker(specs[2].url)
-                print(f"  killed {specs[2].url} at t={kill_at}s", flush=True)
+            async def go():
+                async def killer():
+                    await asyncio.sleep(kill_at)
+                    cl.kill_worker(specs[2].url, hard=mode == "sigkill")
+                    print(f"  killed ({mode}) {specs[2].url} at t={kill_at}s", flush=True)
 
-            k = asyncio.create_task(killer())
-            res = await run_trace(cl.router_url, tr, mode="open", stats_urls=[u + "/stats" for u in cl.worker_urls])
-            await k
-            return res
+                k = asyncio.create_task(killer())
+                res = await run_trace(cl.router_url, tr, mode="open",
+                                      stats_urls=[u + "/stats" for u in cl.worker_urls])
+                await k
+                return res
 
-        results, samples, makespan = asyncio.run(go())
-        router_stats = httpx.get(cl.router_url + "/stats").json()
-    s = summarize(results, makespan, samples)
-    s["router_retries"] = router_stats["retries"]
-    save_results(out, results, samples, s, {"exp": "fault", "kill_at": kill_at, "killed": specs[2].url})
-    print(f"  fault: ok={s['n_ok']}/{s['n']} retries={s['router_retries']}", flush=True)
+            results, samples, makespan = asyncio.run(go())
+            router_stats = httpx.get(cl.router_url + "/stats").json()
+        s = summarize(results, makespan, samples)
+        s["router_retries"] = router_stats["retries"]
+        save_results(out, results, samples, s, {"exp": "fault", "mode": mode, "kill_at": kill_at,
+                                                "killed": specs[2].url})
+        print(f"  fault ({mode}): ok={s['n_ok']}/{s['n']} retries={s['router_retries']}", flush=True)
+        time.sleep(5)
 
 
 def main() -> None:

@@ -351,34 +351,48 @@ def fig_routing_live():
             ax.set_xticks(x, wls)
             ax.set_ylabel(t)
             ax.grid(axis="x", visible=False)
-        axes[0].legend(fontsize=7)
+        h, l = axes[0].get_legend_handles_labels()
+        fig.legend(h, l, loc="lower center", ncol=4, fontsize=7, bbox_to_anchor=(0.5, -0.08))
         _save(fig, f"e5_routing_{cluster}")
     TABLES["routing_live"] = rows
 
 
 # --------------------------------------------------------------------------- E6 fault
 def fig_fault():
-    p = RES / "fault" / "kill_worker.json"
-    if not p.exists():
+    runs = {m: RES / "fault" / f for m, f in [("sigterm", "kill_worker.json"), ("sigkill", "kill_worker_sigkill.json")]}
+    runs = {m: _load(p) for m, p in runs.items() if p.exists()}
+    if not runs:
         return
-    j = _load(p)
+    TABLES["fault"] = {}
+    for m, j in runs.items():
+        res = j["results"]
+        after = [r for r in res if r["t_send"] >= j["meta"]["kill_at"]]
+        TABLES["fault"][m] = {**{k: j["summary"].get(k) for k in ["n", "n_ok", "n_err", "router_retries", "e2e_p50", "e2e_p95"]},
+                              "per_worker_before": dict(_count(r["worker"] for r in res if r["t_send"] < j["meta"]["kill_at"])),
+                              "per_worker_after": dict(_count(r["worker"] for r in after)),
+                              "errors": sorted({(r["error"] or "")[:80] for r in res if not r["ok"]})}
+    j = runs.get("sigkill") or runs["sigterm"]
     res = j["results"]
-    fig, ax = plt.subplots(figsize=(7.2, 2.5))
+    fig, ax = plt.subplots(figsize=(7.2, 2.6))
     workers = sorted({r["worker"] for r in res if r["worker"]})
     for i, w in enumerate(workers):
         pts = [(r["t_send"], r["e2e"]) for r in res if r["ok"] and r["worker"] == w]
-        ax.scatter([p[0] for p in pts], [p[1] for p in pts], s=10, color=C[i], label=w)
+        ax.scatter([p[0] for p in pts], [p[1] for p in pts], s=12, color=C[i], label=w)
     bad = [r["t_send"] for r in res if not r["ok"]]
     if bad:
-        ax.scatter(bad, [0] * len(bad), marker="x", s=30, color=C[7], label=f"failed ({len(bad)})")
+        ax.scatter(bad, [0.5] * len(bad), marker="x", s=40, color=C[7], label=f"failed ({len(bad)})")
     ax.axvline(j["meta"]["kill_at"], color=INK2, linestyle="--", linewidth=1)
-    ax.text(j["meta"]["kill_at"], ax.get_ylim()[1] * 0.92, " worker W2 killed", fontsize=8, color=INK2)
+    ax.text(j["meta"]["kill_at"], ax.get_ylim()[1] * 0.92, " W2 crashes (SIGKILL)", fontsize=8, color=INK2)
     ax.set_xlabel("request send time (s)")
     ax.set_ylabel("end-to-end latency (s)")
-    ax.legend(fontsize=7, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.25))
+    ax.legend(fontsize=7, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.22))
     _save(fig, "e6_fault")
-    TABLES["fault"] = {**{k: j["summary"].get(k) for k in ["n", "n_ok", "n_err", "router_retries", "per_worker"]},
-                       "errors": sorted({r["error"][:60] for r in res if r.get("error")})}
+
+
+def _count(it):
+    from collections import Counter
+
+    return Counter(it)
 
 
 # --------------------------------------------------------------------------- E7 simulation

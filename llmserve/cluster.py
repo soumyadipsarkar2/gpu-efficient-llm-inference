@@ -112,8 +112,15 @@ class Cluster:
             _kill(self.router_proc)
             self.router_proc = None
 
-    def kill_worker(self, url: str) -> None:
-        _kill(self.procs[url])
+    def kill_worker(self, url: str, hard: bool = False) -> None:
+        """SIGTERM (graceful: uvicorn drains in-flight streams) or SIGKILL (crash)."""
+        if hard:
+            try:
+                os.killpg(self.procs[url].pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            _kill(self.procs[url])
 
     def stop(self) -> None:
         self.stop_router()
