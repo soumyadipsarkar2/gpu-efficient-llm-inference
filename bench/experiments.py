@@ -82,9 +82,9 @@ def exp_batching(port: int = 8201) -> None:
                      worker_api=True, stats_urls=[spec.url + "/stats"])
 
     # open-loop: batching window sweep at a fixed arrival rate (TTFT vs window)
-    rates = [1.0, 2.0, 4.0]
+    rates = [0.5, 1.0, 2.0]
     for rate in rates:
-        tr = trace(f"short_poisson_r{rate:g}", n=120, mix="short", arrival="poisson", rate=rate, seed=21)
+        tr = trace(f"short_poisson_r{rate:g}", n=80, mix="short", arrival="poisson", rate=rate, seed=21)
         for name, cfg in [("continuous_b32", dict(policy="continuous", max_batch=32)),
                           ("static_b32_w0", dict(policy="static", max_batch=32, window_ms=0)),
                           ("static_b32_w25", dict(policy="static", max_batch=32, window_ms=25)),
@@ -106,7 +106,7 @@ def exp_batching(port: int = 8201) -> None:
 def exp_scaling() -> None:
     out_dir = RES / "scaling"
     base = trace("balanced_closed_256", n=256, mix="balanced", arrival="closed", seed=11)
-    levels = [4, 16, 32, 64, 128]
+    levels = [4, 16, 32, 64]
     for k in [1, 2, 3]:
         todo = [c for c in levels if not (out_dir / f"replicas{k}_c{c}.json").exists()]
         if not todo:
@@ -138,9 +138,9 @@ CLUSTERS = {
     ],
 }
 ROUTING_WORKLOADS = {
-    "poisson": dict(n=160, mix="balanced", arrival="poisson", rate=1.5, seed=31),
-    "bursty": dict(n=160, mix="balanced", arrival="bursty", rate=1.5, burst=6.0, seed=32),
-    "heavy_tail": dict(n=160, mix="heavy_tail", arrival="poisson", rate=1.5, seed=33),
+    "poisson": dict(n=120, mix="balanced", arrival="poisson", rate=1.0, seed=31),
+    "bursty": dict(n=120, mix="balanced", arrival="bursty", rate=1.0, burst=6.0, seed=32),
+    "heavy_tail": dict(n=120, mix="heavy_tail", arrival="poisson", rate=1.0, seed=33),
 }
 POLICY_LIST = ["random", "round_robin", "least_outstanding", "gpu_aware"]
 
@@ -189,7 +189,7 @@ def exp_fault() -> None:
     if out.exists():
         return
     specs = [WorkerSpec(port=8501 + i, max_batch=32, name=f"W{i}") for i in range(3)]
-    tr = trace("fault_poisson", n=150, mix="short", arrival="poisson", rate=3.0, seed=41)
+    tr = trace("fault_poisson", n=100, mix="short", arrival="poisson", rate=1.5, seed=41)
     kill_at = 20.0
     with Cluster(specs, router_policy="gpu_aware", router_port=8500) as cl:
 

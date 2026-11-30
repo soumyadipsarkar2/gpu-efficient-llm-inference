@@ -413,6 +413,10 @@ def fig_sim():
                 ax.plot(rates, med, "-o", color=col, label=lab)
                 ax.fill_between(rates, lo, hi, color=col, alpha=0.15, linewidth=0)
             ax.set_yscale("log")
+            from matplotlib.ticker import FuncFormatter, NullFormatter
+
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+            ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: f"{v:g}" if str(int(v))[0] in "25" else ""))
             ax.set_xlabel("offered load (req/s)")
             ax.set_title(w)
         axes[0].set_ylabel("P95 end-to-end (s)")

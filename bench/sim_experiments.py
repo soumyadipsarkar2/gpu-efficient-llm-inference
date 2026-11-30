@@ -53,7 +53,7 @@ def s1_validate() -> dict:
 
     out = {}
     p = prof("qwen0.5b_fp16", max_batch=32, kv_budget_tokens=65536)
-    for rate in [1.0, 2.0, 4.0]:
+    for rate in [0.5, 1.0, 2.0]:
         real_f = ROOT / "results" / "batching" / "open" / f"continuous_b32_r{rate:g}.json"
         tr_f = ROOT / "results" / "traces" / f"short_poisson_r{rate:g}.jsonl"
         if not real_f.exists() or not tr_f.exists():
@@ -97,16 +97,26 @@ def s4_stale(cluster: list[Profile], rate: float, n: int = 3000) -> list[dict]:
 
 
 def main() -> None:
+    import sys
+
+    parts = set(sys.argv[1:]) or {"s1", "s2", "s3", "s4"}
     OUT.mkdir(parents=True, exist_ok=True)
-    print("[S1] validation", flush=True)
-    (OUT / "s1_validate.json").write_text(json.dumps(s1_validate(), indent=1))
+    if "s1" in parts:
+        print("[S1] validation", flush=True)
+        (OUT / "s1_validate.json").write_text(json.dumps(s1_validate(), indent=1))
+    if not parts & {"s2", "s3", "s4"}:
+        return
     het = hetero_cluster()
-    print("[S2] hetero load sweep", flush=True)
-    (OUT / "s2_hetero.json").write_text(json.dumps(sweep(het, [4, 8, 12, 16, 20, 24])))
-    print("[S3] homo load sweep", flush=True)
-    (OUT / "s3_homo.json").write_text(json.dumps(sweep(homo_cluster(), [8, 16, 24, 32], workloads=("poisson", "bursty"))))
-    print("[S4] staleness", flush=True)
-    (OUT / "s4_stale.json").write_text(json.dumps(s4_stale(het, 16)))
+    if "s2" in parts:
+        print("[S2] hetero load sweep", flush=True)
+        (OUT / "s2_hetero.json").write_text(json.dumps(sweep(het, [4, 8, 12, 16, 20, 24])))
+    if "s3" in parts:
+        print("[S3] homo load sweep", flush=True)
+        (OUT / "s3_homo.json").write_text(json.dumps(sweep(homo_cluster(), [8, 16, 24, 32],
+                                                           workloads=("poisson", "bursty"))))
+    if "s4" in parts:
+        print("[S4] staleness", flush=True)
+        (OUT / "s4_stale.json").write_text(json.dumps(s4_stale(het, 16)))
     _ = np  # keep numpy import for interactive use
 
 
