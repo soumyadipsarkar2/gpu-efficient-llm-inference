@@ -24,7 +24,7 @@ CSS = """
 @page { size: Letter; margin: 0.7in 0.75in; }
 body { font-family: 'Times New Roman', Times, serif; font-size: 10.5pt; line-height: 1.33; color: #111;
        max-width: 6.9in; margin: 0 auto; background: #fff; }
-p.repo { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; margin: 0 0 14pt; }
+p.repo { text-align: center; margin: 0 0 14pt; }
 h1 { font-size: 17pt; line-height: 1.25; text-align: center; margin: 4pt 0 6pt; }
 p.sub { text-align: center; margin: 0 0 14pt; }
 h2 { font-size: 13pt; margin: 16pt 0 5pt; break-after: avoid; }

@@ -1,8 +1,8 @@
-<p class="repo">GitHub repository: <a href="https://github.com/soumyadipsarkar2/gpu-efficient-llm-inference">https://github.com/soumyadipsarkar2/gpu-efficient-llm-inference</a></p>
-
 # Design and Evaluation of GPU-Efficient Distributed Infrastructure for Large Language Model Inference
 
 <p class="sub">CSCE 685 Directed Studies, Final Report<br>Soumyadip Sarkar<br>December 2026</p>
+
+<p class="repo">GitHub repository: <a href="https://github.com/soumyadipsarkar2/gpu-efficient-llm-inference">https://github.com/soumyadipsarkar2/gpu-efficient-llm-inference</a></p>
 
 ## Abstract
 
