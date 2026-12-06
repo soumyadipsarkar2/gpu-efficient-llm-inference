@@ -1,8 +1,14 @@
-"""Render README.md (the report) to report/report.html and report/report.pdf.
+"""Render the reports in report/ to HTML and PDF.
 
-    python scripts/build_report.py      # needs Google Chrome for the PDF step
+    python scripts/build_report.py
+
+report/final_report.md      -> report/CSCE685_Final_Report.pdf  (course report)
+report/technical_report.md  -> report/technical_report.pdf      (full write-up)
+
+The PDF step uses headless Google Chrome.
 """
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -10,38 +16,52 @@ from pathlib import Path
 import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
-md = (ROOT / "README.md").read_text()
-md = md.replace("report/figures/", "figures/").replace("(report/report.pdf)", "(report.pdf)")
-body = markdown.markdown(md, extensions=["tables", "fenced_code", "toc", "sane_lists"])
-body = re.sub(r'<a href="(results|llmserve|bench|analysis|configs|deploy|scripts|tests)/',
-              r'<a href="https://github.com/soumyadipsarkar2/gpu-efficient-llm-inference/tree/main/\1/', body)
-css = """
-@page { size: Letter; margin: 0.6in 0.65in; }
-body { font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif; font-size: 9.6pt; line-height: 1.36;
-       color: #1a1a1a; max-width: 7in; margin: 0 auto; background: #fff; }
-h1 { font-size: 18pt; line-height: 1.2; margin: 0 0 4pt; }
-h2 { font-size: 13.5pt; border-bottom: 1px solid #ccc; padding-bottom: 2pt; margin-top: 18pt; break-after: avoid; }
-h3 { font-size: 11.5pt; margin-top: 14pt; break-after: avoid; }
-p, li { orphans: 3; widows: 3; }
-table { border-collapse: collapse; margin: 6pt 0 10pt; font-size: 8.6pt; width: 100%; break-inside: avoid; }
-th, td { border: 1px solid #d0d0d0; padding: 2.5pt 5pt; text-align: left; vertical-align: top; }
-th { background: #f2f2f0; }
-img { max-width: 88%; display: block; margin: 6pt auto 2pt; break-inside: avoid; }
-p:has(> img) { break-inside: avoid; break-after: avoid; }
-em { color: #444; }
-code { font-family: Menlo, monospace; font-size: 8.6pt; background: #f4f4f2; padding: 0 2pt; border-radius: 2px; }
-pre { background: #f4f4f2; padding: 6pt 8pt; font-size: 8.2pt; overflow-x: auto; break-inside: avoid; }
-pre code { background: none; padding: 0; }
-blockquote { border-left: 3px solid #2a78d6; margin: 8pt 0; padding: 2pt 10pt; background: #f5f8fd; }
-a { color: #1a5fb4; text-decoration: none; }
-hr { border: none; border-top: 1px solid #ddd; }
+REPORT = ROOT / "report"
+REPO = "https://github.com/soumyadipsarkar2/gpu-efficient-llm-inference"
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+CSS = """
+@page { size: Letter; margin: 0.7in 0.75in; }
+body { font-family: 'Times New Roman', Times, serif; font-size: 10.5pt; line-height: 1.33; color: #111;
+       max-width: 6.9in; margin: 0 auto; background: #fff; }
+p.repo { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; margin: 0 0 14pt; }
+h1 { font-size: 17pt; line-height: 1.25; text-align: center; margin: 4pt 0 6pt; }
+p.sub { text-align: center; margin: 0 0 14pt; }
+h2 { font-size: 13pt; margin: 16pt 0 5pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 7pt; text-align: justify; }
+li { margin-bottom: 2pt; }
+table { border-collapse: collapse; margin: 6pt auto 4pt; font-size: 9.2pt; break-inside: avoid; }
+th, td { border-top: 1px solid #999; border-bottom: 1px solid #999; padding: 2.5pt 6pt; text-align: left; vertical-align: top; }
+th { border-top: 1.5px solid #111; border-bottom: 1px solid #111; }
+img { display: block; margin: 8pt auto 2pt; max-width: 84%; break-inside: avoid; }
+p:has(> img) { break-inside: avoid; break-after: avoid; margin: 0; }
+p:has(> em:only-child) { font-size: 9.5pt; text-align: left; }
+code { font-family: Menlo, Consolas, monospace; font-size: 9pt; }
+pre { background: #f5f5f5; padding: 6pt 8pt; font-size: 8.5pt; break-inside: avoid; }
+blockquote { margin: 6pt 0; padding: 2pt 10pt; border-left: 2px solid #999; color: #333; }
+a { color: #1a4f9c; text-decoration: none; }
+h2 + p, h3 + p { margin-top: 0; }
 """
-html = f"""<!doctype html><html><head><meta charset="utf-8">
-<title>GPU-Efficient LLM Inference</title><style>{css}</style></head><body>{body}</body></html>"""
-out = ROOT / "report" / "report.html"
-out.write_text(html)
-chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                f"--print-to-pdf={ROOT / 'report' / 'report.pdf'}", out.as_uri()], check=True,
-               stderr=subprocess.DEVNULL)
-print("wrote report/report.html and report/report.pdf")
+
+
+def build(md_path: Path, pdf_path: Path, title: str) -> None:
+    md = md_path.read_text()
+    html_body = markdown.markdown(md, extensions=["tables", "fenced_code", "sane_lists", "attr_list"])
+    # repository-relative links -> GitHub URLs, so they work from a PDF
+    html_body = re.sub(r'href="\.\./([^"]+)"', rf'href="{REPO}/tree/main/\1"', html_body)
+    html = (f'<!doctype html><html><head><meta charset="utf-8"><title>{title}</title>'
+            f"<style>{CSS}</style></head><body>{html_body}</body></html>")
+    html_path = pdf_path.with_suffix(".html")
+    html_path.write_text(html)
+    subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                    f"--print-to-pdf={pdf_path}", html_path.as_uri()], check=True, stderr=subprocess.DEVNULL)
+    if not os.environ.get("KEEP_HTML"):
+        html_path.unlink()
+    pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf_path.read_bytes()))
+    print(f"wrote {pdf_path.relative_to(ROOT)} ({pages} pages)")
+
+
+if __name__ == "__main__":
+    build(REPORT / "final_report.md", REPORT / "CSCE685_Final_Report.pdf", "CSCE 685 Final Report")
+    build(REPORT / "technical_report.md", REPORT / "technical_report.pdf", "Technical Report")
