@@ -58,6 +58,16 @@ def build(md_path: Path, pdf_path: Path, title: str) -> None:
                     f"--print-to-pdf={pdf_path}", html_path.as_uri()], check=True, stderr=subprocess.DEVNULL)
     if not os.environ.get("KEEP_HTML"):
         html_path.unlink()
+    try:  # document properties (optional: needs pypdf)
+        from pypdf import PdfReader, PdfWriter
+
+        w = PdfWriter(clone_from=PdfReader(pdf_path))
+        w.add_metadata({"/Title": title, "/Author": "Soumyadip Sarkar", "/Subject": "CSCE 685 Directed Studies",
+                        "/Creator": "build_report.py", "/Producer": "build_report.py"})
+        with open(pdf_path, "wb") as f:
+            w.write(f)
+    except ImportError:
+        pass
     pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf_path.read_bytes()))
     print(f"wrote {pdf_path.relative_to(ROOT)} ({pages} pages)")
 

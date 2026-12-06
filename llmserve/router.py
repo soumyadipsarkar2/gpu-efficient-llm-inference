@@ -1,6 +1,6 @@
 """Router / API gateway in front of a pool of model workers.
 
-* Exposes ``POST /v1/completions`` (OpenAI-style fields: ``prompt``,
+* Exposes ``POST /v1/completions`` (standard completion-API fields: ``prompt``,
   ``max_tokens``, ``temperature``, ``stream``) and proxies it to one worker.
 * Polls every worker's ``/stats`` in the background (default every 100 ms).
   A worker that fails ``fail_threshold`` consecutive polls, or a request, is
