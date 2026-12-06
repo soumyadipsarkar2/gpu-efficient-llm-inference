@@ -231,7 +231,7 @@ padding prompts to the longest one in the batch increased the stored KV cache by
 | continuous, B = 32 | 8 | 53 tok/s | 0.42 s |
 | static | 8 | 32 tok/s | 7.5 s |
 | serial | 8 | 31 tok/s | 18.6 s |
-| continuous, B = 32 | 64 | 107 tok/s (peak) | – |
+| continuous, B = 32 | 64 | 107 tok/s (peak) | n/a |
 
 The batch limit mattered. With B = 8, requests queued once there were more clients than
 slots: median TTFT was 30 s at 32 clients, against 0.9 s with B = 32. With B = 64 and 64
@@ -368,7 +368,7 @@ suggest applying them in a particular order.
    decoding. INT8 costs no measurable quality and is worth using whenever memory is the
    constraint, for example to fit a larger model or a larger KV budget.
 4. Route on live state, with a cost model that matches the hardware.
-    - On independent heterogeneous GPUs, routing on estimated completion time clearly
+    - On independent heterogeneous GPUs, routing on estimated completion time
       beats state-blind policies, and modestly beats join-the-shortest-queue under heavy
       load.
     - The router must count its own in-flight requests rather than trust polled queue
